@@ -44,6 +44,24 @@ async function run() {
       res.status(201).send(result);
     });
 
+    // Get single user by email
+    app.get("/users/:email", async (req, res) => {
+      const email = req.params.email;
+
+      try {
+        const user = await userCollection.findOne({ email });
+
+        if (!user) {
+          return res.status(404).json({ message: "User not found" });
+        }
+
+        res.send(user);
+      } catch (error) {
+        console.error("Failed to fetch user", error);
+        res.status(500).json({ message: "Internal Server Error" });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(

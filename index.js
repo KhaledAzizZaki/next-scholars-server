@@ -23,6 +23,27 @@ async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
+
+    // Add this inside run()
+    const userCollection = client.db("nextScholars").collection("users");
+
+    // API to save user on registration/login
+    app.post("/users", async (req, res) => {
+      const user = req.body;
+
+      // Check if user already exists by UID
+      const existing = await userCollection.findOne({ _id: user._id });
+      if (existing) {
+        return res.status(200).send({ message: "User already exists" });
+      }
+
+      user.role = "user"; // default role
+      user.createdAt = new Date();
+
+      const result = await userCollection.insertOne(user);
+      res.status(201).send(result);
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(

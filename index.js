@@ -1,13 +1,18 @@
 const express = require("express");
 const cors = require("cors");
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 require("dotenv").config();
 
 const app = express();
 const port = process.env.PORT || 3000;
 
 //middleware
-app.use(cors());
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -30,17 +35,22 @@ async function run() {
       .db("nextScholars")
       .collection("scholarships");
 
+    //
+    const scholarshipsRouter = require("./routes/scholarships")(
+      client.db("nextScholars")
+    );
+    app.use("/scholarships", scholarshipsRouter);
+
     // API to save user on registration/login
     app.post("/users", async (req, res) => {
       const user = req.body;
 
-      // Check if user already exists by UID
       const existing = await userCollection.findOne({ _id: user._id });
       if (existing) {
         return res.status(200).send({ message: "User already exists" });
       }
 
-      user.role = "user"; // default role
+      user.role = "user";
       user.createdAt = new Date();
 
       const result = await userCollection.insertOne(user);
@@ -75,6 +85,21 @@ async function run() {
         console.error("Error adding scholarship:", err);
         res.status(500).send({ error: "Internal Server Error" });
       }
+    });
+
+    //
+    app.get("/scholarships/:email", async (req, res) => {
+      const email = req.params.email;
+
+      if (!email) {
+        return res.status(403).send({ error: "No user email" });
+      }
+
+      const data = await scholarshipsCollection
+        .find({ postedBy: email })
+        .toArray();
+
+      res.send(data);
     });
 
     // Send a ping to confirm a successful connection

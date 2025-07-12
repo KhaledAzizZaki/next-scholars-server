@@ -26,6 +26,9 @@ async function run() {
 
     // Add this inside run()
     const userCollection = client.db("nextScholars").collection("users");
+    const scholarshipsCollection = client
+      .db("nextScholars")
+      .collection("scholarships");
 
     // API to save user on registration/login
     app.post("/users", async (req, res) => {
@@ -59,6 +62,18 @@ async function run() {
       } catch (error) {
         console.error("Failed to fetch user", error);
         res.status(500).json({ message: "Internal Server Error" });
+      }
+    });
+
+    //
+    app.post("/scholarships", async (req, res) => {
+      try {
+        const newScholarship = req.body;
+        const result = await scholarshipsCollection.insertOne(newScholarship);
+        res.status(201).send(result);
+      } catch (err) {
+        console.error("Error adding scholarship:", err);
+        res.status(500).send({ error: "Internal Server Error" });
       }
     });
 

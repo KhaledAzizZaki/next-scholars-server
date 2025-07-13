@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 require("dotenv").config();
+const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -34,6 +35,9 @@ async function run() {
     const scholarshipsCollection = client
       .db("nextScholars")
       .collection("scholarships");
+    const appliedScholarshipsCollection = client
+      .db("nextScholars")
+      .collection("appliedScholarships");
 
     //
     const scholarshipsRouter = require("./routes/scholarships")(
@@ -45,7 +49,7 @@ async function run() {
     app.post("/users", async (req, res) => {
       const user = req.body;
 
-      const existing = await userCollection.findOne({ _id: user._id });
+      const existing = await userCollection.findOne({ email: user.email });
       if (existing) {
         return res.status(200).send({ message: "User already exists" });
       }
@@ -100,6 +104,105 @@ async function run() {
         .toArray();
 
       res.send(data);
+    });
+
+    //
+    app.get("/allScholarships", async (req, res) => {
+      const { search = "", page = 1, limit = 6 } = req.query;
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+
+      const searchRegex = new RegExp(search, "i");
+
+      const query = {
+        $or: [
+          { scholarshipName: { $regex: searchRegex } },
+          { universityName: { $regex: searchRegex } },
+          { degree: { $regex: searchRegex } },
+        ],
+      };
+
+      try {
+        const scholarships = await scholarshipsCollection
+          .find(query)
+          .skip(skip)
+          .limit(parseInt(limit))
+          .toArray();
+
+        const total = await scholarshipsCollection.countDocuments(query);
+
+        res.send({
+          scholarships,
+          total,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(total / limit),
+        });
+      } catch (error) {
+        res.status(500).json({ error: "Failed to fetch scholarships" });
+      }
+    });
+
+    // GET single scholarship by ID
+    app.get("/scholarships/details/:id", async (req, res) => {
+      const { id } = req.params;
+      try {
+        const scholarship = await scholarshipsCollection.findOne({
+          _id: new ObjectId(id),
+        });
+        if (!scholarship)
+          return res.status(404).json({ error: "Scholarship not found" });
+        res.send(scholarship);
+      } catch (error) {
+        res.status(500).json({ error: "Failed to fetch scholarship details" });
+      }
+    });
+
+    //
+    app.post("/create-payment-intent", async (req, res) => {
+      try {
+        const { amount } = req.body;
+
+        if (!amount || amount < 100) {
+          return res.status(400).send({ error: "Invalid payment amount." });
+        }
+
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount,
+          currency: "usd",
+          payment_method_types: ["card"],
+        });
+
+        res.send({ clientSecret: paymentIntent.client_secret });
+      } catch (err) {
+        res.status(500).send({ error: err.message });
+      }
+    });
+
+    // POST route to store application
+    app.post("/appliedScholarships", async (req, res) => {
+      try {
+        const applicationData = req.body;
+
+        // basic validation
+        if (
+          !applicationData.userEmail ||
+          !applicationData.scholarshipId ||
+          !applicationData.photo
+        ) {
+          return res.status(400).json({ message: "Missing required fields" });
+        }
+
+        const result = await appliedScholarshipsCollection.insertOne(
+          applicationData
+        );
+        res.status(201).json({
+          message: "Application submitted successfully",
+          insertedId: result.insertedId,
+        });
+      } catch (error) {
+        console.error("Error saving application:", error);
+        res.status(500).json({ message: "Server error" });
+      }
     });
 
     // Send a ping to confirm a successful connection

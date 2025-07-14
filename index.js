@@ -178,12 +178,12 @@ async function run() {
       }
     });
 
-    // POST route to store application
+    //
     app.post("/appliedScholarships", async (req, res) => {
       try {
         const applicationData = req.body;
 
-        // basic validation
+        // Basic validation
         if (
           !applicationData.userEmail ||
           !applicationData.scholarshipId ||
@@ -192,9 +192,23 @@ async function run() {
           return res.status(400).json({ message: "Missing required fields" });
         }
 
+        // ✅ Convert scholarshipId string to ObjectId
+        applicationData.scholarshipId = new ObjectId(
+          applicationData.scholarshipId
+        );
+
+        // Add applicationDate and status if not already added
+        if (!applicationData.applyDate) {
+          applicationData.applyDate = new Date();
+        }
+        if (!applicationData.status) {
+          applicationData.status = "pending";
+        }
+
         const result = await appliedScholarshipsCollection.insertOne(
           applicationData
         );
+
         res.status(201).json({
           message: "Application submitted successfully",
           insertedId: result.insertedId,
@@ -202,6 +216,52 @@ async function run() {
       } catch (error) {
         console.error("Error saving application:", error);
         res.status(500).json({ message: "Server error" });
+      }
+    });
+
+    //
+    app.get("/appliedScholarships/user/:email", async (req, res) => {
+      try {
+        const email = req.params.email;
+
+        const result = await appliedScholarshipsCollection
+          .aggregate([
+            {
+              $match: { userEmail: email },
+            },
+            {
+              $lookup: {
+                from: "scholarships",
+                localField: "scholarshipId",
+                foreignField: "_id",
+                as: "scholarshipInfo",
+              },
+            },
+            {
+              $unwind: "$scholarshipInfo",
+            },
+            {
+              $project: {
+                userEmail: 1,
+                userName: 1,
+                degree: 1,
+                subjectCategory: 1,
+                universityName: 1,
+                address: 1,
+                feedback: 1,
+                status: 1,
+                scholarshipId: 1,
+                applicationFees: "$scholarshipInfo.applicationFees",
+                serviceCharge: "$scholarshipInfo.serviceCharge",
+              },
+            },
+          ])
+          .toArray();
+
+        res.send(result);
+      } catch (error) {
+        console.error("Error fetching user applications:", error);
+        res.status(500).send({ error: "Internal Server Error" });
       }
     });
 

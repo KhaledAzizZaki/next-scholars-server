@@ -265,6 +265,31 @@ async function run() {
       }
     });
 
+    //
+    app.delete("/appliedScholarships/cancel/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await appliedScholarshipsCollection.deleteOne({
+          _id: new ObjectId(id),
+        });
+
+        if (result.deletedCount === 1) {
+          res.send({
+            success: true,
+            message: "Application deleted successfully",
+          });
+        } else {
+          res
+            .status(404)
+            .send({ success: false, message: "Application not found" });
+        }
+      } catch (err) {
+        res
+          .status(500)
+          .send({ success: false, message: "Failed to delete application" });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(

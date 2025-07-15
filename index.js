@@ -318,6 +318,37 @@ async function run() {
       }
     });
 
+    // POST a new review
+    app.post("/reviews", async (req, res) => {
+      try {
+        const review = req.body;
+        // console.log(review);
+
+        // Basic validation
+        if (
+          !review.universityName ||
+          !review.universityId ||
+          !review.userName ||
+          !review.userEmail ||
+          !review.userImage ||
+          !review.rating ||
+          !review.comment
+        ) {
+          return res.status(400).json({ message: "Missing required fields" });
+        }
+
+        const result = await reviewsCollection.insertOne(review);
+
+        res.status(201).json({
+          message: "Review submitted successfully",
+          insertedId: result.insertedId,
+        });
+      } catch (error) {
+        console.error("Error submitting review:", error);
+        res.status(500).json({ message: "Server error" });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(

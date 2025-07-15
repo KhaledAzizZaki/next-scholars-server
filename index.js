@@ -38,6 +38,7 @@ async function run() {
     const appliedScholarshipsCollection = client
       .db("nextScholars")
       .collection("appliedScholarships");
+    const reviewsCollection = client.db("nextScholars").collection("reviews");
 
     //
     const scholarshipsRouter = require("./routes/scholarships")(
@@ -251,6 +252,11 @@ async function run() {
                 feedback: 1,
                 status: 1,
                 scholarshipId: 1,
+                phone: 1,
+                studyGap: 1,
+                ssc: 1,
+                hsc: 1,
+                gender: 1,
                 applicationFees: "$scholarshipInfo.applicationFees",
                 serviceCharge: "$scholarshipInfo.serviceCharge",
               },
@@ -287,6 +293,28 @@ async function run() {
         res
           .status(500)
           .send({ success: false, message: "Failed to delete application" });
+      }
+    });
+
+    //
+    app.patch("/appliedScholarships/:id", async (req, res) => {
+      const id = req.params.id;
+      const updated = req.body;
+
+      try {
+        const result = await appliedScholarshipsCollection.updateOne(
+          { _id: new ObjectId(id), status: "pending" },
+          { $set: updated }
+        );
+
+        if (result.modifiedCount > 0) {
+          res.send({ message: "Application updated" });
+        } else {
+          res.status(400).send({ message: "Update failed or not allowed" });
+        }
+      } catch (err) {
+        console.error("Update error:", err);
+        res.status(500).send({ error: "Internal Server Error" });
       }
     });
 

@@ -427,6 +427,19 @@ async function run() {
       }
     });
 
+    //
+    app.get("/allAppliedScholarships", async (req, res) => {
+      try {
+        const applications = await appliedScholarshipsCollection
+          .find()
+          .toArray();
+        res.status(200).json(applications);
+      } catch (error) {
+        console.error("Failed to fetch applications:", error);
+        res.status(500).json({ message: "Failed to fetch applications" });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(

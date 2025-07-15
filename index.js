@@ -384,6 +384,49 @@ async function run() {
       res.send(result);
     });
 
+    //
+    // GET all reviews
+    app.get("/reviews", async (req, res) => {
+      try {
+        const result = await reviewsCollection
+          .aggregate([
+            {
+              $addFields: {
+                scholarshipId: { $toObjectId: "$scholarshipId" },
+              },
+            },
+            {
+              $lookup: {
+                from: "scholarships",
+                localField: "scholarshipId",
+                foreignField: "_id",
+                as: "scholarshipInfo",
+              },
+            },
+            {
+              $unwind: "$scholarshipInfo",
+            },
+            {
+              $project: {
+                universityName: 1,
+                reviewDate: 1,
+                rating: 1,
+                comment: 1,
+                userImage: 1,
+                userName: 1,
+                scholarshipId: 1,
+                subjectCategory: "$scholarshipInfo.subjectCategory",
+              },
+            },
+          ])
+          .toArray();
+        res.send(result);
+      } catch (error) {
+        console.error("Error fetching all reviews", error);
+        res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(

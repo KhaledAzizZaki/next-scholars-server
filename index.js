@@ -327,7 +327,6 @@ async function run() {
         // Basic validation
         if (
           !review.universityName ||
-          !review.universityId ||
           !review.userName ||
           !review.userEmail ||
           !review.userImage ||
@@ -336,6 +335,9 @@ async function run() {
         ) {
           return res.status(400).json({ message: "Missing required fields" });
         }
+
+        review.applicationId = new ObjectId(review.applicationId);
+        review.scholarshipId = new ObjectId(review.scholarshipId);
 
         const result = await reviewsCollection.insertOne(review);
 
@@ -347,6 +349,39 @@ async function run() {
         console.error("Error submitting review:", error);
         res.status(500).json({ message: "Server error" });
       }
+    });
+
+    //
+    app.get("/reviews/user/:email", async (req, res) => {
+      try {
+        const email = req.params.email;
+        const result = await reviewsCollection
+          .find({ userEmail: email })
+          .toArray();
+        res.send(result);
+      } catch (error) {
+        res.status(500).send({ error: "Internal Server Error" });
+      }
+    });
+
+    //
+    app.patch("/reviews/:id", async (req, res) => {
+      const id = req.params.id;
+      const updateData = req.body;
+      const result = await reviewsCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: updateData }
+      );
+      res.send(result);
+    });
+
+    //
+    app.delete("/reviews/:id", async (req, res) => {
+      const id = req.params.id;
+      const result = await reviewsCollection.deleteOne({
+        _id: new ObjectId(id),
+      });
+      res.send(result);
     });
 
     // Send a ping to confirm a successful connection

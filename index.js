@@ -93,16 +93,8 @@ async function run() {
     });
 
     //
-    app.get("/scholarships/:email", async (req, res) => {
-      const email = req.params.email;
-
-      if (!email) {
-        return res.status(403).send({ error: "No user email" });
-      }
-
-      const data = await scholarshipsCollection
-        .find({ postedBy: email })
-        .toArray();
+    app.get("/scholarships", async (req, res) => {
+      const data = await scholarshipsCollection.find().toArray();
 
       res.send(data);
     });
@@ -461,6 +453,69 @@ async function run() {
       } catch (error) {
         console.error("Failed to update status:", error);
         res.status(500).json({ message: "Failed to update status" });
+      }
+    });
+
+    //
+    app.get("/users", async (req, res) => {
+      try {
+        const role = req.query.role;
+        let query = {};
+        if (role) {
+          query = { role };
+        }
+        const users = await userCollection.find(query).toArray();
+        res.status(200).json(users);
+      } catch (error) {
+        console.error("Error fetching users:", error);
+        res.status(500).json({ message: "Server error" });
+      }
+    });
+
+    //
+    app.patch("/users/role/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const { role } = req.body;
+
+        if (!["user", "moderator", "admin"].includes(role)) {
+          return res.status(400).json({ message: "Invalid role" });
+        }
+
+        const result = await userCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { role: role } }
+        );
+
+        if (result.modifiedCount === 0) {
+          return res
+            .status(404)
+            .json({ message: "User not found or already in this role" });
+        }
+
+        res.status(200).json({ message: "User role updated successfully" });
+      } catch (error) {
+        console.error("Error updating role:", error);
+        res.status(500).json({ message: "Server error" });
+      }
+    });
+
+    //
+    app.delete("/users/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await userCollection.deleteOne({
+          _id: new ObjectId(id),
+        });
+
+        if (result.deletedCount === 0) {
+          return res.status(404).json({ message: "User not found" });
+        }
+
+        res.status(200).json({ message: "User deleted successfully" });
+      } catch (error) {
+        console.error("Error deleting user:", error);
+        res.status(500).json({ message: "Server error" });
       }
     });
 

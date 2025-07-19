@@ -3,6 +3,7 @@ const cors = require("cors");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 require("dotenv").config();
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+const jwt = require("jsonwebtoken");
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -25,6 +26,22 @@ const client = new MongoClient(process.env.MONGODB_URI, {
   },
 });
 
+// jwt middlewares
+const verifyJWT = async (req, res, next) => {
+  const token = req?.headers?.authorization?.split(" ")[1];
+
+  if (!token) return res.status(401).send({ message: "Unauthorized Access!" });
+
+  jwt.verify(token, process.env.JWT_SECRET_KEY, (err, decoded) => {
+    if (err) {
+      console.log(err);
+      return res.status(401).send({ message: "Unauthorized Access!" });
+    }
+    req.tokenEmail = decoded.email;
+    next();
+  });
+};
+
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
@@ -45,6 +62,20 @@ async function run() {
       client.db("nextScholars")
     );
     app.use("/scholarships", scholarshipsRouter);
+
+    // generate jwt
+    app.post("/jwt", (req, res) => {
+      // user hocche payload/data
+      const user = { email: req.body.email };
+
+      // token creation (payload/data encode)
+      const token = jwt.sign(user, process.env.JWT_SECRET_KEY, {
+        expiresIn: "1d",
+      });
+
+      // send token in response for localstorage method
+      res.send({ token, message: "JWT Created Successfully!" });
+    });
 
     // API to save user on registration/login
     app.post("/users", async (req, res) => {
@@ -136,7 +167,7 @@ async function run() {
     });
 
     // GET single scholarship by ID
-    app.get("/scholarships/details/:id", async (req, res) => {
+    app.get("/scholarships/details/:id", verifyJWT, async (req, res) => {
       const { id } = req.params;
       try {
         const scholarship = await scholarshipsCollection.findOne({
@@ -213,9 +244,14 @@ async function run() {
     });
 
     //
-    app.get("/appliedScholarships/user/:email", async (req, res) => {
+    app.get("/appliedScholarships/user/:email", verifyJWT, async (req, res) => {
       try {
         const email = req.params.email;
+        const decodedEmail = req.tokenEmail;
+
+        if (decodedEmail !== email) {
+          return res.status(403).send({ message: "Forbidden Access!" });
+        }
 
         const result = await appliedScholarshipsCollection
           .aggregate([
@@ -344,9 +380,15 @@ async function run() {
     });
 
     //
-    app.get("/reviews/user/:email", async (req, res) => {
+    app.get("/reviews/user/:email", verifyJWT, async (req, res) => {
       try {
         const email = req.params.email;
+        const decodedEmail = req.tokenEmail;
+
+        if (decodedEmail !== email) {
+          return res.status(403).send({ message: "Forbidden Access!" });
+        }
+
         const result = await reviewsCollection
           .find({ userEmail: email })
           .toArray();
@@ -378,7 +420,7 @@ async function run() {
 
     //
     // GET all reviews
-    app.get("/reviews", async (req, res) => {
+    app.get("/reviews", verifyJWT, async (req, res) => {
       try {
         const result = await reviewsCollection
           .aggregate([
@@ -420,7 +462,33 @@ async function run() {
     });
 
     //
-    app.get("/allAppliedScholarships", async (req, res) => {
+    app.get("/reviews/:id", async (req, res) => {
+      const { id } = req.params;
+      // console.log(id);
+
+      try {
+        const reviews = await reviewsCollection
+          .find({ scholarshipId: new ObjectId(id) }) // Match reviews with this scholarshipId
+          .toArray();
+
+        if (!reviews) return null;
+
+        const totalRating = reviews.reduce(
+          (sum, review) => sum + (review.rating || 0),
+          0
+        );
+        const avgRating =
+          reviews.length > 0 ? (totalRating / reviews.length).toFixed(1) : null;
+
+        res.send(avgRating); // always an array
+      } catch (error) {
+        console.error("Error fetching reviews:", error);
+        res.status(500).json({ error: "Failed to fetch reviews" });
+      }
+    });
+
+    //
+    app.get("/allAppliedScholarships", verifyJWT, async (req, res) => {
       try {
         const applications = await appliedScholarshipsCollection
           .find()
@@ -457,7 +525,7 @@ async function run() {
     });
 
     //
-    app.get("/users", async (req, res) => {
+    app.get("/users", verifyJWT, async (req, res) => {
       try {
         const role = req.query.role;
         let query = {};

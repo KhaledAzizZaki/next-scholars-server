@@ -587,6 +587,23 @@ async function run() {
       }
     });
 
+    app.get("/scholarship-reviews/:id", async (req, res) => {
+      const { id } = req.params;
+      console.log(id);
+      try {
+        const reviews = await reviewsCollection
+          .find({ scholarshipId: new ObjectId(id) }) // use ObjectId if needed
+          .toArray();
+
+        if (!reviews) return null;
+
+        res.send(reviews);
+      } catch (error) {
+        console.error("Failed to fetch reviews:", error);
+        res.status(500).json({ error: "Internal Server Error" });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(
